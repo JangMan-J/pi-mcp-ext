@@ -1024,6 +1024,39 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       /User declined/,
       "a model load still asks for approval",
     );
+
+    process.env.PI_MCP_EXT_SKILL_AUTO_APPROVE = "pure26";
+    const autoLoaded = JSON.parse(
+      (
+        await skillsTool.execute(
+          "c-12a",
+          { action: "load", server: "pure26", uri: "skill://code-audit/SKILL.md" },
+          undefined,
+          undefined,
+          ctx,
+        )
+      ).content[0].text,
+    );
+    assert.equal(autoLoaded.name, "code-audit", "a listed server loads without the confirm dialog");
+    assert.equal(
+      sessionEntries.filter((e) => e.customType === "mcp-ext:skill-approvals").length,
+      0,
+      "auto-approved loads are not recorded as session approvals",
+    );
+    delete process.env.PI_MCP_EXT_SKILL_AUTO_APPROVE;
+    await assert.rejects(
+      () =>
+        skillsTool.execute(
+          "c-12b",
+          { action: "load", server: "pure26", uri: "skill://code-audit/SKILL.md" },
+          undefined,
+          undefined,
+          ctx,
+        ),
+      /User declined/,
+      "removing the server from the list brings the prompt back",
+    );
+
     await ext.commands.get("mcp-skill:pure26:code-audit").handler("  src/  ", runner.createCommandContext());
     skillConfirmApprove = true;
     assert.equal(
@@ -1125,6 +1158,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       /size mismatch|SHA-256 digest mismatch/,
     );
   } finally {
+    delete process.env.PI_MCP_EXT_SKILL_AUTO_APPROVE;
     await runnerMod.emitSessionShutdownEvent(runner, { type: "session_shutdown", reason: "quit" });
     if (prevAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
     else process.env.PI_CODING_AGENT_DIR = prevAgentDir;
@@ -1486,6 +1520,12 @@ test("9. Adversarial review regressions: synchronous MRTR input_required (reques
       () => skills.load("mrtr-srv", "skill://dyn-skill/SKILL.md"),
       /interactive user approval is required/,
     );
+    await assert.rejects(
+      () => skills.load("mrtr-srv", "skill://other-skill/SKILL.md", { autoApprove: true }),
+      /auto-approval covers only the requested skill/,
+    );
+    const autoLoaded = await skills.load("mrtr-srv", "skill://dyn-skill/SKILL.md", { autoApprove: true });
+    assert.equal(autoLoaded.uri, "skill://dyn-skill/SKILL.md");
     await skills.load("mrtr-srv", "skill://dyn-skill/SKILL.md", {
       approve: async () => true,
     });
