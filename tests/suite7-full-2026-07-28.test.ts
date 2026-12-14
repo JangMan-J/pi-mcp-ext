@@ -1024,37 +1024,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       /User declined/,
       "a model load still asks for approval",
     );
-    await ext.commands.get("mcp-skill:pure26:code-audit").handler("  src/  ", runner.createCommandContext());
-    skillConfirmApprove = true;
-    assert.equal(
-      sessionEntries.filter((e) => e.customType === "mcp-ext:skill-approvals").length,
-      1,
-      "the typed command records the approval",
-    );
-    const skillMessage = userMessages.at(-1);
-    assert.match(skillMessage, /<mcp_skill server="pure26" uri="skill:\/\/code-audit\/SKILL\.md" name="code-audit">/);
-    assert.match(skillMessage, /# Code Audit/, "typing the command loads the skill without the approval prompt");
-    assert.match(skillMessage, /action "read_file"/, "points the model at the supporting files");
-    assert.ok(skillMessage.endsWith("\n\nsrc/"), "arguments follow the skill");
-
-    const dirListing = JSON.parse(
-      (
-        await skillsTool.execute(
-          "c-11",
-          { action: "directory", server: "pure26", uri: "skill://code-audit" },
-          undefined,
-          undefined,
-          ctx,
-        )
-      ).content[0].text,
-    );
-    assert.deepEqual(
-      dirListing.resources.map((r: any) => r.name).sort(),
-      ["SKILL.md", "references"],
-    );
 
     process.env.PI_MCP_EXT_SKILL_AUTO_APPROVE = "pure26";
-    skillConfirmApprove = false;
     const autoLoaded = JSON.parse(
       (
         await skillsTool.execute(
@@ -1085,7 +1056,35 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       /User declined/,
       "removing the server from the list brings the prompt back",
     );
+
+    await ext.commands.get("mcp-skill:pure26:code-audit").handler("  src/  ", runner.createCommandContext());
     skillConfirmApprove = true;
+    assert.equal(
+      sessionEntries.filter((e) => e.customType === "mcp-ext:skill-approvals").length,
+      1,
+      "the typed command records the approval",
+    );
+    const skillMessage = userMessages.at(-1);
+    assert.match(skillMessage, /<mcp_skill server="pure26" uri="skill:\/\/code-audit\/SKILL\.md" name="code-audit">/);
+    assert.match(skillMessage, /# Code Audit/, "typing the command loads the skill without the approval prompt");
+    assert.match(skillMessage, /action "read_file"/, "points the model at the supporting files");
+    assert.ok(skillMessage.endsWith("\n\nsrc/"), "arguments follow the skill");
+
+    const dirListing = JSON.parse(
+      (
+        await skillsTool.execute(
+          "c-11",
+          { action: "directory", server: "pure26", uri: "skill://code-audit" },
+          undefined,
+          undefined,
+          ctx,
+        )
+      ).content[0].text,
+    );
+    assert.deepEqual(
+      dirListing.resources.map((r: any) => r.name).sort(),
+      ["SKILL.md", "references"],
+    );
 
     const loadedSkill = await skillsTool.execute(
       "c-12",
